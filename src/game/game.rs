@@ -1,9 +1,13 @@
-use std::collections::HashSet;
+use std::collections::{HashMap};
 use std::vec::IntoIter;
 use macroquad::rand::ChooseRandom;
-use rand::random;
-use crate::game::{Piece, Position};
-use crate::game::piece::PIECE_BAG;
+use crate::game::{Placement, Strategy};
+use crate::game::piece::{in_bounds_moves_by_piece, PIECE_BAG};
+
+#[derive(Debug)]
+pub enum GameError {
+    OutOfMoves
+}
 
 pub struct Game {
     board: u64,
@@ -11,27 +15,51 @@ pub struct Game {
 }
 
 impl Game {
-    pub const POSITIONS: [Position; 61] = [
-        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
-        (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5),
-        (2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6),
-        (3, 0), (3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7),
-        (4, 0), (4, 1), (4, 2), (4, 3), (4, 4), (4, 5), (4, 6), (4, 7), (4, 8),
-        (5, 1), (5, 2), (5, 3), (5, 4), (5, 5), (5, 6), (5, 7), (5, 8),
-        (6, 2), (6, 3), (6, 4), (6, 5), (6, 6), (6, 7), (6, 8),
-        (7, 3), (7, 4), (7, 5), (7, 6), (7, 7), (7, 8),
-        (8, 4), (8, 5), (8, 6), (8, 7), (8, 8)
-    ];
-
     pub fn new() -> Self {
         Self {
             board: 0b000_00000_000000_0000000_00000000_000000000_00000000_0000000_000000_00000,
-            hand: (0..3).map(|_| { *PIECE_BAG.choose().unwrap() }).collect::<Vec<usize>>(),
+            hand: PIECE_BAG.choose_multiple(3).collect::<Vec<_>>().into_iter().map(|&x| x).collect(),
         }
     }
 
-    pub fn board(&self) -> u64 {
-        self.board
+    pub fn play_strategy(&mut self, strategy: impl Strategy) -> Result<(), GameError> {
+        let next_move = strategy.next_move(self)?;
+        self.play_move(next_move);
+        println!("Played move: {:?}", next_move);
+        Ok(())
+    }
+
+    pub fn all_playable_moves(&self) -> HashMap<usize, Vec<Placement>> {
+        let mut move_map = HashMap::new();
+        for piece_id in self.hand.iter() {
+            if move_map.contains_key(piece_id) {
+                continue;
+            }
+
+            let playable_moves = in_bounds_moves_by_piece()[piece_id]
+                .iter()
+                .filter_map(|placement| {
+                    if self.check_move_playable(*placement) {
+                        Some(*placement)
+                    } else {
+                        None
+                    }
+                });
+
+            move_map.insert(*piece_id, playable_moves.collect());
+        }
+
+        move_map
+    }
+
+    fn check_move_playable(&self, placement: Placement) -> bool {
+        (self.board & placement) == 0
+    }
+
+    fn play_move(&mut self, placement: Placement) {
+        self.board |= placement;
+
+        // todo: check for line clears
     }
 
     pub fn hand(&self) -> Vec<usize> {
@@ -39,6 +67,11 @@ impl Game {
     }
 
     pub fn bit_iter(&self) -> IntoIter<bool> {
-        (0..61).map(|i| {(self.board >> i) & 1 == 1 }).collect::<Vec<bool>>().into_iter()
+        (0..61)
+            .map(|i| {
+                (self.board >> i) & 1 == 1
+            })
+            .collect::<Vec<bool>>()
+            .into_iter()
     }
 }

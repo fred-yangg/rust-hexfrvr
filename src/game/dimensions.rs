@@ -1,5 +1,5 @@
 use macroquad::math::{f32, i32};
-use crate::game::Game;
+use crate::game::piece::POSITIONS;
 
 pub struct Dimensions {
     pub major_radius: f32,
@@ -22,13 +22,13 @@ impl Dimensions {
             minor_radius,
             board_hex_centers: [(0., 0.);61],
             hand_piece_centers: [
-                (board_center_x / 3.0, piece_center_y),
+                (board_center_x - min_dim / 3., piece_center_y),
                 (board_center_x, piece_center_y),
-                (board_center_x * 5.0 / 3.0, piece_center_y),
+                (board_center_x + min_dim / 3., piece_center_y),
             ],
         };
 
-        for (i, position) in Game::POSITIONS.iter().enumerate() {
+        for (i, position) in POSITIONS.iter().enumerate() {
             let (offset_x, offset_y) = dimensions.h2c(position.0 - 4, position.1 - 4);
             dimensions.board_hex_centers[i] = (board_center_x + offset_x, board_center_y + offset_y);
         }

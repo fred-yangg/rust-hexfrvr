@@ -2,6 +2,8 @@ use std::env;
 use macroquad::rand::srand;
 
 mod game;
+mod strategies;
+
 use crate::game::{Game, Gui};
 
 

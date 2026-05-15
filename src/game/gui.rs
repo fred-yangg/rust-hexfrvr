@@ -5,6 +5,7 @@ use crate::game::Game;
 use crate::game::Colors;
 use crate::game::Dimensions;
 use crate::game::piece::PIECE_TYPES;
+use crate::strategies::RandomStrategy;
 
 pub struct Gui {
     dimensions: Dimensions,
@@ -39,6 +40,7 @@ impl Gui {
             }
 
             clear_background(Colors::BG_COLOUR);
+            self.draw_controls();
             self.draw_board();
             self.draw_hand();
 
@@ -47,6 +49,21 @@ impl Gui {
 
             next_frame().await;
         }
+    }
+
+    fn draw_controls(&self) {
+        const TEXT_LINES: [&str; 6] = [
+            "Controls:",
+            "[Space] Play strategy continuously",
+            "[Tab] Step strategy",
+            "[Z] Cycle strategy down",
+            "[X] Cycle strategy up",
+            "[R] Reset",
+        ];
+
+        TEXT_LINES.iter().enumerate().for_each(|(i, line)| {
+            draw_text(line, 10., 20. + 20. * i as f32, 20., WHITE);
+        })
     }
 
     fn draw_board(&self) {
@@ -84,6 +101,16 @@ impl Gui {
     }
 
     fn handle_input(&mut self) -> bool {
+        if is_key_pressed(KeyCode::Tab) {
+            println!("Tab pressed!");
+
+            let strategy = RandomStrategy{};
+            match self.game.play_strategy(strategy) {
+                Ok(_) => println!("Played strategy move!"),
+                Err(e) => println!("Strategy error: {:?}", e),
+            }
+        }
+
         if is_key_pressed(KeyCode::Space) {
             println!("Space pressed!");
         }
