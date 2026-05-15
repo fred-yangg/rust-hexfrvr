@@ -1,24 +1,50 @@
-// use std::sync::Mutex;
-
-// static ID_COUNTER: Mutex<u32> = Mutex::new(0);
-
-
 pub type Position = (i32, i32);
 pub type Piece = [Position; 4];
 
-// pub struct Piece {
-//     hexes: Vec<Position>,
-//     id: u32,
-// }
-// impl Piece {
-//     pub fn new(hexes: &[Position]) -> Self {
-//         let mut counter = ID_COUNTER.lock().unwrap();
-//         let id = *counter;
-//         *counter += 1;
-// 
-//         Self {
-//             hexes: Vec::from(hexes),
-//             id
-//         }
-//     }
-// }
+pub const PIECE_TYPES: [Piece; 25] = [
+    // lines
+    [(0,0), (1,0), (2,0), (3,0)], // /
+    [(0,0), (1,1), (2,2), (3,3)], // \
+    [(0,0), (0,1), (0,2), (0,3)], // -
+
+    // rhombuses
+    [(0,0), (0,1), (1,0), (1,1)], // S
+    [(0,0), (0,1), (1,1), (1,2)], // Z
+    [(0,0), (1,0), (1,1), (2,1)], // O
+
+    // cups
+    [(0,0), (1,0), (2,1), (2,2)], // ( up tilt
+    [(0,0), (0,1), (1,0), (2,1)], // ( down tilt
+    [(0,0), (1,1), (2,0), (2,1)], // ) up tilt
+    [(0,0), (0,1), (1,2), (2,2)], // ) down tilt
+    [(0,0), (1,1), (1,2), (0,2)], // u
+    [(0,0), (0,1), (1,0), (1,2)], // n
+
+    // dot
+    [(0,0), (0,0), (0,0), (0,0)],
+
+    // P shapes
+    [(0,0), (0,1), (1,1), (2,2)],   // P up tilt
+    [(0,0), (1,0), (1,1), (2,0)],   // P down tilt
+    [(0,0), (1,0), (2,0), (1,-1)],  // d up tilt
+    [(0,0), (1,1), (2,2), (2,1)],   // d down tilt
+    [(0,0), (0,1), (0,2), (1,2)],   // P face down
+    [(0,0), (1,0), (1,1), (1,2)],   // P face up
+
+    // L shapes
+    [(0,0), (1,1), (2,2), (1,2)],   // L up tilt
+    [(0,0), (1,0), (2,0), (2,1)],   // L down tilt
+    [(0,0), (0,1), (1,1), (2,1)],   // 7 up tilt
+    [(0,0), (1,0), (1,1), (2,2)],   // 7 down tilt
+    [(0,0), (0,1), (0,2), (1,1)],   // L face down
+    [(0,0), (1,0), (1,1), (1,-1)],  // L face up
+];
+
+pub const PIECE_BAG: [usize; 36] = [
+    0,  0,  1,  1,  2,  2,  // lines
+    3,  3,  4,  4,  5,  5,  // rhombuses
+    6,  7,  8,  9,  10, 11, // cups
+    12, 12, 12, 12, 12, 12, // dots
+    13, 14, 15, 16, 17, 18, // P shapes
+    19, 20, 21, 22, 23, 24, // L shapes
+];

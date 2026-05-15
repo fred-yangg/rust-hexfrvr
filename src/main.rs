@@ -1,5 +1,5 @@
 use std::env;
-
+use macroquad::rand::srand;
 
 mod game;
 use crate::game::{Game, Gui};
@@ -8,6 +8,7 @@ use crate::game::{Game, Gui};
 fn main() {
     let args: Vec<String> = env::args().collect();
     let headless = args.contains(&"--headless".to_string());
+    srand(macroquad::miniquad::date::now() as u64);
 
     if headless {
         println!("Running in headless mode");

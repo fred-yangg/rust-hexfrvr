@@ -4,8 +4,8 @@ use crate::game::Game;
 pub struct Dimensions {
     pub major_radius: f32,
     pub minor_radius: f32,
-    pub hex_centers: [(f32, f32); 61],
-    pub piece_centers: [(f32, f32); 3],
+    pub board_hex_centers: [(f32, f32); 61],
+    pub hand_piece_centers: [(f32, f32); 3],
 }
 
 impl Dimensions {
@@ -20,8 +20,8 @@ impl Dimensions {
         let mut dimensions = Self {
             major_radius,
             minor_radius,
-            hex_centers: [(0.,0.);61],
-            piece_centers: [
+            board_hex_centers: [(0., 0.);61],
+            hand_piece_centers: [
                 (board_center_x / 3.0, piece_center_y),
                 (board_center_x, piece_center_y),
                 (board_center_x * 5.0 / 3.0, piece_center_y),
@@ -30,7 +30,7 @@ impl Dimensions {
 
         for (i, position) in Game::POSITIONS.iter().enumerate() {
             let (offset_x, offset_y) = dimensions.h2c(position.0 - 4, position.1 - 4);
-            dimensions.hex_centers[i] = (board_center_x + offset_x, board_center_y + offset_y);
+            dimensions.board_hex_centers[i] = (board_center_x + offset_x, board_center_y + offset_y);
         }
 
         dimensions
