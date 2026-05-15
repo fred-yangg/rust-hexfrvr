@@ -2,7 +2,7 @@ use std::env;
 
 
 mod game;
-use crate::game::Gui;
+use crate::game::{Game, Gui};
 
 
 fn main() {
@@ -13,7 +13,8 @@ fn main() {
         println!("Running in headless mode");
     } else {
         macroquad::Window::from_config(Gui::window_conf(), async {
-            let mut gui = Gui::new();
+            let game = Game::new();
+            let mut gui = Gui::new(game);
             gui.run().await;
         });
     }

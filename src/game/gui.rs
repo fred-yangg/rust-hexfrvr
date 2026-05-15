@@ -1,53 +1,69 @@
-use macroquad::color::{Color, DARKGRAY, SKYBLUE};
+use macroquad::color::{DARKGRAY, SKYBLUE};
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
-use macroquad::prelude::{clear_background, draw_rectangle, draw_text, next_frame, screen_height, screen_width, Conf};
+use macroquad::prelude::*;
+use crate::game::Game;
+use crate::game::Colors;
+use crate::game::Dimensions;
 
-struct Colors;
-impl Colors {
-    const BG_COLOUR: Color = Color::from_hex(0x4e4e6e);
-    const EMPTY_COLOUR: Color = Color::from_hex(0x333333);
-    const CLEARED_COLOUR: Color = Color::from_hex(0x555555);
-    const PLACED_CLEARED_COLOUR: Color = Color::from_hex(0x556655);
-    const PLACED_COLOUR: Color = Color::from_hex(0xaaffaa);
-    const FULL_COLOUR: Color = Color::from_hex(0xffffff);
-    const TEXT_COLOUR: Color = Color::from_hex(0x7e7e9e);
-    const ERROR_COLOUR: Color = Color::from_hex(0xff0000);
+pub struct Gui {
+    dimensions: Dimensions,
+    game: Game,
 }
-
-pub struct Gui {}
 impl Gui {
     pub fn window_conf() -> Conf {
         Conf {
             window_title: "Hex FRVR".to_string(),
+            window_resizable: true,
             window_width: 800,
             window_height: 800,
-            window_resizable: false,
+            high_dpi: true,
             ..Default::default()
         }
     }
 
-    pub(crate) fn new() -> Self { Self {} }
+    pub fn new(game: Game) -> Self {
+        Self {
+            dimensions: Dimensions::new(screen_width(), screen_height()),
+            game
+        }
+    }
 
-    pub(crate) async fn run(&mut self) {
+    pub async fn run(&mut self) {
+        let mut screen_dimensions = (screen_width(), screen_height());
         loop {
+            let current_screen_dimensions = (screen_width(), screen_height());
+            if current_screen_dimensions != screen_dimensions {
+                screen_dimensions = current_screen_dimensions;
+                self.dimensions = Dimensions::new(screen_dimensions.0, screen_dimensions.1);
+            }
+
             clear_background(Colors::BG_COLOUR);
+            self.draw_board();
 
-            let cx = screen_width() / 2.0;
-            let cy = screen_height() / 2.0;
-            let size = 200.0;
 
-            draw_rectangle(cx - size / 2.0, cy - size / 2.0, size, size, SKYBLUE);
-            draw_text("Hello, Macroquad!", cx - 100.0, cy, 24.0, DARKGRAY);
-
-            if is_key_pressed(KeyCode::Space) {
-                println!("Space pressed!");
-            }
-
-            if is_key_down(KeyCode::LeftSuper) && is_key_pressed(KeyCode::W) {
-                break;
-            }
+            if !self.handle_input() { return; }
 
             next_frame().await;
         }
     }
+
+    fn draw_board(&self) {
+        for ((hex_cx, hex_cy), filled) in self.dimensions.hex_centers.iter().zip(self.game.bit_iter()) {
+            let fill_color = if filled { Colors::FULL_COLOUR } else { Colors::EMPTY_COLOUR };
+            draw_poly(*hex_cx, *hex_cy, 6, self.dimensions.major_radius * 0.94, 30., fill_color);
+        }
+    }
+
+    fn handle_input(&mut self) -> bool {
+        if is_key_pressed(KeyCode::Space) {
+            println!("Space pressed!");
+        }
+
+        if is_key_down(KeyCode::LeftSuper) && is_key_pressed(KeyCode::W) {
+            return false;
+        }
+
+        true
+    }
 }
+
