@@ -12,6 +12,7 @@ pub enum GameError {
 pub struct Game {
     board: u64,
     hand: Vec<usize>,
+    move_count: usize,
 }
 
 impl Game {
@@ -19,11 +20,12 @@ impl Game {
         Self {
             board: 0b000_00000_000000_0000000_00000000_000000000_00000000_0000000_000000_00000,
             hand: PIECE_BAG.choose_multiple(3).collect::<Vec<_>>().into_iter().map(|&x| x).collect(),
+            move_count: 0,
         }
     }
 
-    pub fn play_strategy(&mut self, strategy: impl Strategy) -> Result<(), GameError> {
-        let next_move = strategy.next_move(self)?;
+    pub fn play_strategy(&mut self, strategy: &Strategy) -> Result<(), GameError> {
+        let next_move = (strategy.next_move)(self)?;
         self.play_move(next_move);
         println!("Played move: {:?}", next_move);
         Ok(())
@@ -58,12 +60,16 @@ impl Game {
 
     fn play_move(&mut self, placement: Placement) {
         self.board |= placement;
-
+        self.move_count += 1;
         // todo: check for line clears
     }
 
     pub fn hand(&self) -> Vec<usize> {
         self.hand.clone()
+    }
+
+    pub fn move_count(&self) -> usize {
+        self.move_count
     }
 
     pub fn bit_iter(&self) -> IntoIter<bool> {

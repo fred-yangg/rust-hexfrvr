@@ -1,3 +1,3 @@
 mod random;
 
-pub use random::RandomStrategy;
+pub use random::RANDOM_STRATEGY;

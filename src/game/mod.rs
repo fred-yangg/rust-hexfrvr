@@ -13,4 +13,5 @@ pub use piece::Piece;
 pub use piece::Position;
 pub use piece::Placement;
 pub use strategy::Strategy;
+pub use strategy::StrategyFn;
 pub use game::GameError;
