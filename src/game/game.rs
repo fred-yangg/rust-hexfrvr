@@ -1,4 +1,3 @@
-use std::collections::{HashMap};
 use macroquad::rand::ChooseRandom;
 use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG};
 
@@ -28,27 +27,23 @@ impl Game {
         Ok(placement)
     }
 
-    pub fn all_playable_moves(&self) -> HashMap<usize, Vec<Placement>> {
-        let mut move_map = HashMap::new();
+    pub fn all_playable_moves(&self) -> Vec<(usize,Placement)> {
+        let mut all_playable_moves = vec![];
         for piece_id in &self.hand {
-            if move_map.contains_key(piece_id) {
-                continue;
-            }
-
             let playable_moves = in_bounds_moves_by_piece()[piece_id]
                 .iter()
                 .filter_map(|placement| {
                     if self.check_move_playable(*placement) {
-                        Some(*placement)
+                        Some((*piece_id, *placement))
                     } else {
                         None
                     }
                 });
 
-            move_map.insert(*piece_id, playable_moves.collect());
+            all_playable_moves.extend(playable_moves);
         }
 
-        move_map
+        all_playable_moves
     }
 
     fn check_move_playable(&self, placement: Placement) -> bool {
