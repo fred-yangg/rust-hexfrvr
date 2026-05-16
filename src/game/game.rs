@@ -1,6 +1,5 @@
-use std::collections::HashMap;
 use macroquad::rand::ChooseRandom;
-use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG, Position, bit_iter, POSITIONS};
+use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG};
 
 #[derive(Debug)]
 pub enum GameError {
@@ -86,13 +85,6 @@ impl Game {
 
     pub fn board(&self) -> u64 {
         self.board
-    }
-
-    pub fn board_map(&self) -> HashMap<Position, bool> {
-        bit_iter(self.board)
-            .enumerate()
-            .map(|(i, filled)| (POSITIONS[i], filled))
-            .collect()
     }
 
     pub fn hand(&self) -> Vec<usize> {

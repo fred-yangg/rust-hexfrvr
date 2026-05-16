@@ -1,10 +1,9 @@
-use std::collections::HashMap;
 use std::sync::OnceLock;
 use macroquad::rand::ChooseRandom;
-use crate::game::{position_bitmap, Game, GameError, Placement, Position, Strategy, POSITIONS};
+use crate::game::{position_bitmap, Game, GameError, Placement, Strategy, POSITIONS};
 
 static CHECKS: OnceLock<Vec<u64>> = OnceLock::new();
-fn checks() -> &'static Vec<u64> {
+pub fn checks() -> &'static Vec<u64> {
     CHECKS.get_or_init(|| {
         let mut all_checks = vec![];
         let to_check = [(1, 0), (0, 1), (1, 1)];
@@ -23,19 +22,38 @@ fn checks() -> &'static Vec<u64> {
     })
 }
 
-fn next_move(game: &Game) -> Result<(usize, Placement), GameError> {
-    let ranked_moves: Vec<_> = game.all_playable_moves().into_iter().map(|(piece_id, placement)| {
-        let lookahead = game.forecast_move(piece_id, placement);
 
-        let mut score: u32 = 0;
-        for &check in checks() {
-            if lookahead.board() & check == 0 {
-                score += 1;
+fn score(board: u64) -> u32 {
+    let mut score: u32 = 0;
+    for &check in checks() {
+        if board & check == 0 {
+            score += 1;
+        }
+    }
+    score
+}
+
+fn next_move(game: &Game, max_depth: u32) -> Result<(usize, Placement), GameError> {
+    let mut ranked_moves = vec![];
+
+    fn visit(ranked_moves: &mut Vec<(u32, (usize, Placement))>, max_depth: u32, game: &Game, first_move: Option<(usize, Placement)>, depth: u32, score_acc: u32) {
+        if depth == max_depth {
+            if let Some(first_move) = first_move {
+                ranked_moves.push((score_acc, first_move));
             }
+            return;
         }
 
-        (score, (piece_id, placement))
-    }).collect();
+        for (piece_id, placement) in game.all_playable_moves() {
+            let lookahead = game.forecast_move(piece_id, placement);
+            let move_score = score(lookahead.board());
+            let new_score_acc = score_acc + move_score * (checks().len() + 1).pow(depth) as u32;
+
+            visit(ranked_moves, max_depth, &lookahead, first_move.or(Some((piece_id, placement))), depth + 1, new_score_acc);
+        }
+    }
+
+    visit(&mut ranked_moves, max_depth, game, None, 0, 0);
 
     let mut max = 0;
     let mut top_moves = vec![];
@@ -54,7 +72,29 @@ fn next_move(game: &Game) -> Result<(usize, Placement), GameError> {
     }
 }
 
-pub static VOID_COHESION: Strategy = Strategy {
-    name: "Void Cohesion",
-    next_move,
+fn next_move_1(game: &Game) -> Result<(usize, Placement), GameError> {
+    next_move(game, 1)
+}
+
+fn next_move_2(game: &Game) -> Result<(usize, Placement), GameError> {
+    next_move(game, 2)
+}
+
+fn next_move_3(game: &Game) -> Result<(usize, Placement), GameError> {
+    next_move(game, 3)
+}
+
+pub static VOID_COHESION_D1: Strategy = Strategy {
+    name: "Void Cohesion, Depth 1",
+    next_move: next_move_1,
+};
+
+pub static VOID_COHESION_D2: Strategy = Strategy {
+    name: "Void Cohesion, Depth 2",
+    next_move: next_move_2,
+};
+
+pub static VOID_COHESION_D3: Strategy = Strategy {
+    name: "Void Cohesion, Depth 3",
+    next_move: next_move_3,
 };

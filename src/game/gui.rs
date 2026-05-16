@@ -2,7 +2,7 @@ use itertools::izip;
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
 use macroquad::prelude::*;
 use crate::game::{Game, Strategy, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
-use crate::strategies::{RANDOM, VOID_COHESION};
+use crate::strategies::{checks, RANDOM, VOID_COHESION_D1, VOID_COHESION_D2, VOID_COHESION_D3};
 
 #[derive(Copy, Clone)]
 enum HexState {
@@ -22,9 +22,11 @@ pub struct Gui {
     hex_states: Vec<HexState>,
 }
 impl Gui {
-    const STRATEGIES: [&Strategy; 2] = [
+    const STRATEGIES: [&Strategy; 4] = [
         &RANDOM,
-        &VOID_COHESION,
+        &VOID_COHESION_D1,
+        &VOID_COHESION_D2,
+        &VOID_COHESION_D3,
     ];
 
     pub fn window_conf() -> Conf {
@@ -83,7 +85,7 @@ impl Gui {
         ];
 
         LEFT_TEXT_LINES.iter().enumerate().for_each(|(i, line)| {
-            draw_text(line, 10., 20. + 20. * i as f32, 20., WHITE);
+            draw_text(line, 10., 20. + 20. * i as f32, 20., Colors::TEXT_COLOUR);
         });
 
         let right_text_lines = [
@@ -92,7 +94,7 @@ impl Gui {
         ];
 
         right_text_lines.iter().enumerate().for_each(|(i, line)| {
-            draw_text_right(line, screen_width() - 10., 20. + 20. * i as f32, 20., WHITE);
+            draw_text_right(line, screen_width() - 10., 20. + 20. * i as f32, 20., Colors::TEXT_COLOUR);
         });
 
         if self.game_over {
@@ -168,6 +170,7 @@ impl Gui {
 
         if is_key_pressed(KeyCode::R) {
             println!("R pressed!");
+            println!("Checks size: {}", checks().len());
             self.reset_game();
         }
 
