@@ -1,10 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::OnceLock;
-use macroquad::input::KeyCode::P;
 
 pub type Position = (i32, i32);
 pub type Piece = [Position; 4];
 pub type Placement = u64;
+pub type Line = u64;
 
 pub static PIECE_TYPES: [Piece; 25] = [
     // lines
@@ -66,23 +66,33 @@ pub static POSITIONS: [Position; 61] = [
     (8, 4), (8, 5), (8, 6), (8, 7), (8, 8)
 ];
 
+static POSITION_BITMAP: OnceLock<HashMap<Position, usize>> = OnceLock::new();
+pub fn position_bitmap() -> &'static HashMap<Position, usize> {
+    POSITION_BITMAP.get_or_init(||
+        POSITIONS
+            .iter()
+            .enumerate()
+            .map(|(i, &pos)| (pos, i))
+            .collect()
+    )
+}
+
 static IN_BOUNDS_MOVES_BY_PIECE: OnceLock<HashMap<usize, Vec<Placement>>> = OnceLock::new();
 pub fn in_bounds_moves_by_piece() -> &'static HashMap<usize, Vec<Placement>> {
     IN_BOUNDS_MOVES_BY_PIECE.get_or_init(|| {
         let mut move_map = HashMap::new();
-        let position_bitmap: HashMap<Position, usize> = POSITIONS.iter().enumerate().map(|(i, &pos)| (pos, i)).collect();
 
-        for piece_id in (0_usize..25) {
+        for piece_id in 0_usize..25  {
             let piece = PIECE_TYPES[piece_id];
-            for position in POSITIONS.iter() {
+            for position in &POSITIONS {
                 let mut game_move = 0;
                 let mut success = true;
 
                 for hex in piece {
                     let placement = (position.0 + hex.0, position.1 + hex.1);
 
-                    if position_bitmap.contains_key(&placement) {
-                        game_move |= 1 << position_bitmap[&placement];
+                    if position_bitmap().contains_key(&placement) {
+                        game_move |= 1 << position_bitmap()[&placement];
                     } else {
                         success = false;
                         break;
@@ -96,6 +106,80 @@ pub fn in_bounds_moves_by_piece() -> &'static HashMap<usize, Vec<Placement>> {
         }
 
         move_map
+    })
+}
+
+fn set_bits(n: u64) -> Vec<usize> {
+    let mut result = vec![];
+    let mut n = n;
+    while n != 0 {
+        let i = n.trailing_zeros();
+        result.push(i as usize);
+        n &= n - 1;  // clear lowest set bit
+    }
+    result
+}
+
+static LINE_CLEAR_CHECKS_BY_MOVE: OnceLock<HashMap<Placement, Vec<Line>>> = OnceLock::new();
+pub fn line_clear_checks_by_move() -> &'static HashMap<Placement, Vec<Line>> {
+    LINE_CLEAR_CHECKS_BY_MOVE.get_or_init(|| {
+        let mut line_checks_map = HashMap::new();
+
+        for in_bounds_moves in in_bounds_moves_by_piece().values() {
+            for placement in in_bounds_moves {
+                let mut checks = vec![];
+                let placement_positions = set_bits(*placement)
+                    .into_iter()
+                    .map(|i| POSITIONS[i])
+                    .collect::<Vec<Position>>();
+                let rows = placement_positions
+                    .iter()
+                    .map(|(row, _)| row);
+                let cols = placement_positions
+                    .iter()
+                    .map(|(_, col)| col);
+                let diags = placement_positions
+                    .iter()
+                    .map(|(row, col)| col - row);
+
+                for row in rows {
+                    let col_start = 0.max(row - 4);
+                    let col_end = 9.min(row + 5);
+
+                    let mut line = 0;
+                    for col in col_start..col_end {
+                        line |= 1 << position_bitmap()[&(*row, col)];
+                    }
+                    checks.push(line);
+                }
+
+                for col in cols {
+                    let row_start = 0.max(col - 4);
+                    let row_end = 9.min(col + 5);
+
+                    let mut line = 0;
+                    for row in row_start..row_end {
+                        line |= 1 << position_bitmap()[&(row, *col)];
+                    }
+                    checks.push(line);
+                }
+
+                for diag in diags {
+                    let diag_mag = diag.abs();
+                    let start = if diag < 0 { (diag_mag, 0) } else { (0, diag_mag) };
+                    let size = 9 - diag_mag;
+
+                    let mut line = 0;
+                    for i in 0..size {
+                        line |= 1 << position_bitmap()[&(start.0 + i, start.1 + i)];
+                    }
+                    checks.push(line);
+                }
+
+                line_checks_map.insert(*placement, checks);
+            }
+        }
+        line_checks_map
     })
 }
 

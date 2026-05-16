@@ -1,8 +1,6 @@
 use std::collections::{HashMap};
-use std::vec::IntoIter;
 use macroquad::rand::ChooseRandom;
-use crate::game::{Placement, Strategy};
-use crate::game::piece::{in_bounds_moves_by_piece, PIECE_BAG};
+use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG};
 
 #[derive(Debug)]
 pub enum GameError {
@@ -19,21 +17,21 @@ impl Game {
     pub fn new() -> Self {
         Self {
             board: 0b000_00000_000000_0000000_00000000_000000000_00000000_0000000_000000_00000,
-            hand: PIECE_BAG.choose_multiple(3).collect::<Vec<_>>().into_iter().map(|&x| x).collect(),
+            hand: PIECE_BAG.choose_multiple(3).copied().collect(),
             move_count: 0,
         }
     }
 
-    pub fn play_strategy(&mut self, strategy: &Strategy) -> Result<(), GameError> {
+    pub fn play_strategy(&mut self, strategy: &Strategy) -> Result<Placement, GameError> {
         let next_move = (strategy.next_move)(self)?;
         self.play_move(next_move);
-        println!("Played move: {:?}", next_move);
-        Ok(())
+        println!("Played move: {next_move:?}");
+        Ok(next_move)
     }
 
     pub fn all_playable_moves(&self) -> HashMap<usize, Vec<Placement>> {
         let mut move_map = HashMap::new();
-        for piece_id in self.hand.iter() {
+        for piece_id in &self.hand {
             if move_map.contains_key(piece_id) {
                 continue;
             }
@@ -61,7 +59,25 @@ impl Game {
     fn play_move(&mut self, placement: Placement) {
         self.board |= placement;
         self.move_count += 1;
-        // todo: check for line clears
+        self.perform_line_clears(placement);
+
+        // todo: handle hand replacment
+    }
+
+    fn perform_line_clears(&mut self, placement: Placement) {
+        let mut to_clear = 0;
+
+        for line in &line_clear_checks_by_move()[&placement] {
+            if self.board & *line == *line {
+                to_clear |= line;
+            }
+        }
+
+        self.board &= !to_clear;
+    }
+
+    pub fn board(&self) -> u64 {
+        self.board
     }
 
     pub fn hand(&self) -> Vec<usize> {
@@ -72,12 +88,4 @@ impl Game {
         self.move_count
     }
 
-    pub fn bit_iter(&self) -> IntoIter<bool> {
-        (0..61)
-            .map(|i| {
-                (self.board >> i) & 1 == 1
-            })
-            .collect::<Vec<bool>>()
-            .into_iter()
-    }
 }

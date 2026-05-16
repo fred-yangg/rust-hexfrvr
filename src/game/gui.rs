@@ -1,15 +1,16 @@
-use macroquad::color::{DARKGRAY, SKYBLUE};
+use itertools::izip;
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
 use macroquad::prelude::*;
-use crate::game::{Game, Strategy};
-use crate::game::Colors;
-use crate::game::Dimensions;
-use crate::game::piece::PIECE_TYPES;
-use crate::strategies::{RANDOM_STRATEGY};
+use crate::game::{Game, Strategy, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
+use crate::strategies::RANDOM_STRATEGY;
 
-fn draw_text_right(text: &str, x: f32, y: f32, font_size: f32, color: Color) {
-    let dims = measure_text(text, None, font_size as u16, 1.0);
-    draw_text(text, x - dims.width, y, font_size, color);
+#[derive(Copy, Clone)]
+enum HexState {
+    Empty,
+    Full,
+    Cleared,
+    Placed,
+    PlacedCleared,
 }
 
 pub struct Gui {
@@ -18,6 +19,7 @@ pub struct Gui {
     selected_strategy: usize,
     playing_continuously: bool,
     game_over: bool,
+    hex_states: Vec<HexState>,
 }
 impl Gui {
     const STRATEGIES: [&Strategy; 1] = [
@@ -42,6 +44,7 @@ impl Gui {
             selected_strategy: 0,
             game_over: false,
             playing_continuously: false,
+            hex_states: vec![HexState::Empty; 61],
         }
     }
 
@@ -89,12 +92,22 @@ impl Gui {
 
         right_text_lines.iter().enumerate().for_each(|(i, line)| {
             draw_text_right(line, screen_width() - 10., 20. + 20. * i as f32, 20., WHITE);
-        })
+        });
+
+        if self.game_over {
+            draw_text_centered("Game Over!", screen_width() / 2., 30., 40., Colors::ERROR_COLOUR);
+        }
     }
 
     fn draw_board(&self) {
-        for ((hex_cx, hex_cy), filled) in self.dimensions.board_hex_centers.iter().zip(self.game.bit_iter()) {
-            let fill_color = if filled { Colors::FULL_COLOUR } else { Colors::EMPTY_COLOUR };
+        for ((hex_cx, hex_cy), hex_state) in self.dimensions.board_hex_centers.iter().zip(self.hex_states.iter()) {
+            let fill_color = match hex_state {
+                HexState::Empty => Colors::EMPTY_COLOUR,
+                HexState::Full => Colors::FULL_COLOUR,
+                HexState::Cleared => Colors::CLEARED_COLOUR,
+                HexState::Placed => Colors::PLACED_COLOUR,
+                HexState::PlacedCleared => Colors::PLACED_CLEARED_COLOUR,
+            };
             self.draw_hex(*hex_cx, *hex_cy, fill_color);
         }
     }
@@ -162,10 +175,25 @@ impl Gui {
 
     fn play_selected_strategy(&mut self) {
         let strategy = Self::STRATEGIES[self.selected_strategy];
+        let old_board = self.game.board();
         match self.game.play_strategy(strategy) {
-            Ok(_) => println!("Played strategy move!"),
-            Err(e) => self.game_over = true,
+            Err(_) => self.game_over = true,
+            Ok(placement) => self.update_hex_states(old_board, placement),
         }
+    }
+
+    fn update_hex_states(&mut self, old_board: u64, placement: Placement) {
+        self.hex_states = izip![bit_iter(old_board), bit_iter(self.game.board()), bit_iter(placement)]
+            .map(|state| {
+                match state {
+                    (_, true, true) => HexState::Placed,
+                    (_, false, true) => HexState::PlacedCleared,
+                    (false, _, false) => HexState::Empty,
+                    (true, true, false) => HexState::Full,
+                    (true, false, false) => HexState::Cleared,
+                }
+            })
+            .collect();
     }
 
     fn toggle_continuous_play(&mut self) {
