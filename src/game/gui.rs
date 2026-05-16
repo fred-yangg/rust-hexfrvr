@@ -2,7 +2,7 @@ use itertools::izip;
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
 use macroquad::prelude::*;
 use crate::game::{Game, Strategy, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
-use crate::strategies::RANDOM_STRATEGY;
+use crate::strategies::{RANDOM, VOID_COHESION};
 
 #[derive(Copy, Clone)]
 enum HexState {
@@ -22,8 +22,9 @@ pub struct Gui {
     hex_states: Vec<HexState>,
 }
 impl Gui {
-    const STRATEGIES: [&Strategy; 1] = [
-        &RANDOM_STRATEGY
+    const STRATEGIES: [&Strategy; 2] = [
+        &RANDOM,
+        &VOID_COHESION,
     ];
 
     pub fn window_conf() -> Conf {

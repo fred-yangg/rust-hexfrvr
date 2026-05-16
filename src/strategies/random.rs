@@ -8,7 +8,7 @@ fn next_move(game: &Game) -> Result<(usize, Placement), GameError> {
     }
 }
 
-pub static RANDOM_STRATEGY: Strategy = Strategy {
+pub static RANDOM: Strategy = Strategy {
     name: "Random",
     next_move,
 };

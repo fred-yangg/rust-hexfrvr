@@ -1,11 +1,13 @@
+use std::collections::HashMap;
 use macroquad::rand::ChooseRandom;
-use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG};
+use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG, Position, bit_iter, POSITIONS};
 
 #[derive(Debug)]
 pub enum GameError {
     OutOfMoves
 }
 
+#[derive(Clone)]
 pub struct Game {
     board: u64,
     hand: Vec<usize>,
@@ -60,6 +62,16 @@ impl Game {
         }
     }
 
+    pub fn forecast_move(&self, piece_id: usize, placement: Placement) -> Self {
+        let mut lookahead = self.clone();
+        lookahead.board |= placement;
+        lookahead.perform_line_clears(placement);
+        if let Some(played_piece_index) = self.hand.iter().position(|x| *x == piece_id) {
+            lookahead.hand.remove(played_piece_index);
+        }
+        lookahead
+    }
+
     fn perform_line_clears(&mut self, placement: Placement) {
         let mut to_clear = 0;
 
@@ -74,6 +86,13 @@ impl Game {
 
     pub fn board(&self) -> u64 {
         self.board
+    }
+
+    pub fn board_map(&self) -> HashMap<Position, bool> {
+        bit_iter(self.board)
+            .enumerate()
+            .map(|(i, filled)| (POSITIONS[i], filled))
+            .collect()
     }
 
     pub fn hand(&self) -> Vec<usize> {
