@@ -204,6 +204,7 @@ impl Gui {
         self.game = Game::new();
         self.playing_continuously = false;
         self.game_over = false;
+        self.hex_states = vec![HexState::Empty; 61];
     }
 
     fn cycle_strategy(&mut self, direction: i32) {

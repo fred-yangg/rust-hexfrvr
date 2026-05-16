@@ -23,10 +23,9 @@ impl Game {
     }
 
     pub fn play_strategy(&mut self, strategy: &Strategy) -> Result<Placement, GameError> {
-        let next_move = (strategy.next_move)(self)?;
-        self.play_move(next_move);
-        println!("Played move: {next_move:?}");
-        Ok(next_move)
+        let (piece_id, placement) = (strategy.next_move)(self)?;
+        self.play_move(piece_id, placement);
+        Ok(placement)
     }
 
     pub fn all_playable_moves(&self) -> HashMap<usize, Vec<Placement>> {
@@ -56,12 +55,14 @@ impl Game {
         (self.board & placement) == 0
     }
 
-    fn play_move(&mut self, placement: Placement) {
+    fn play_move(&mut self, piece_id: usize, placement: Placement) {
         self.board |= placement;
         self.move_count += 1;
         self.perform_line_clears(placement);
 
-        // todo: handle hand replacment
+        if let Some(played_piece_id) = self.hand.iter_mut().find(|x| **x == piece_id) {
+            *played_piece_id = *PIECE_BAG.choose().unwrap();
+        }
     }
 
     fn perform_line_clears(&mut self, placement: Placement) {
