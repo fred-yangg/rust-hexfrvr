@@ -81,9 +81,10 @@ impl Gui {
             draw_text(line, 10., 20. + 20. * i as f32, 20., Colors::TEXT_COLOUR);
         });
 
-        let right_text_lines = [
+        let mut right_text_lines = [
             format!("Selected strategy: {}", STRATEGIES[self.selected_strategy].name),
             format!("Moves played: {}", self.game.move_count()),
+            format!("Auto-play: {}", if self.playing_continuously { "ON" } else { "OFF" }),
         ];
 
         right_text_lines.iter().enumerate().for_each(|(i, line)| {
@@ -142,28 +143,23 @@ impl Gui {
         }
 
         if is_key_pressed(KeyCode::Z) {
-            println!("Z pressed!");
             self.cycle_strategy(-1);
         }
 
         if is_key_pressed(KeyCode::X) {
-            println!("X pressed!");
             self.cycle_strategy(1);
         }
 
-        if is_key_pressed(KeyCode::Tab) && !self.playing_continuously {
-            println!("Tab pressed!");
+        if is_key_pressed(KeyCode::Tab) {
+            self.playing_continuously = false;
             self.play_selected_strategy();
         }
 
         if is_key_pressed(KeyCode::Space) {
-            println!("Space pressed!");
             self.toggle_continuous_play();
         }
 
         if is_key_pressed(KeyCode::R) {
-            println!("R pressed!");
-            println!("Checks size: {}", checks().len());
             self.reset_game();
         }
 
@@ -174,7 +170,10 @@ impl Gui {
         let strategy = STRATEGIES[self.selected_strategy];
         let old_board = self.game.board();
         match self.game.play_strategy(&strategy) {
-            Err(_) => self.game_over = true,
+            Err(_) => {
+                self.game_over = true;
+                self.playing_continuously = false;
+            },
             Ok(placement) => self.update_hex_states(old_board, placement),
         }
     }
