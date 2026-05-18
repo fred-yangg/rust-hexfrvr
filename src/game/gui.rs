@@ -1,8 +1,8 @@
 use itertools::izip;
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
 use macroquad::prelude::*;
-use crate::game::{Game, Strategy, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
-use crate::strategies::{checks, RANDOM, VOID_COHESION_D1, VOID_COHESION_D2, VOID_COHESION_D3};
+use crate::game::{Game, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
+use crate::strategies::{checks, STRATEGIES};
 
 #[derive(Copy, Clone)]
 enum HexState {
@@ -22,13 +22,6 @@ pub struct Gui {
     hex_states: Vec<HexState>,
 }
 impl Gui {
-    const STRATEGIES: [&Strategy; 4] = [
-        &RANDOM,
-        &VOID_COHESION_D1,
-        &VOID_COHESION_D2,
-        &VOID_COHESION_D3,
-    ];
-
     pub fn window_conf() -> Conf {
         Conf {
             window_title: "Hex FRVR".to_string(),
@@ -89,7 +82,7 @@ impl Gui {
         });
 
         let right_text_lines = [
-            format!("Selected strategy: {}", Self::STRATEGIES[self.selected_strategy].name),
+            format!("Selected strategy: {}", STRATEGIES[self.selected_strategy].name),
             format!("Moves played: {}", self.game.move_count()),
         ];
 
@@ -178,9 +171,9 @@ impl Gui {
     }
 
     fn play_selected_strategy(&mut self) {
-        let strategy = Self::STRATEGIES[self.selected_strategy];
+        let strategy = STRATEGIES[self.selected_strategy];
         let old_board = self.game.board();
-        match self.game.play_strategy(strategy) {
+        match self.game.play_strategy(&strategy) {
             Err(_) => self.game_over = true,
             Ok(placement) => self.update_hex_states(old_board, placement),
         }
@@ -212,7 +205,7 @@ impl Gui {
     }
 
     fn cycle_strategy(&mut self, direction: i32) {
-        self.selected_strategy = (self.selected_strategy as i32 + direction).rem_euclid(Self::STRATEGIES.len() as i32) as usize;
+        self.selected_strategy = (self.selected_strategy as i32 + direction).rem_euclid(STRATEGIES.len() as i32) as usize;
     }
 }
 

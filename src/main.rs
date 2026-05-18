@@ -1,19 +1,23 @@
-use std::env;
 use macroquad::rand::srand;
 
 mod game;
 mod strategies;
 
-use crate::game::{Game, Gui};
+use crate::game::{Game, Gui, Tui};
+use clap::Parser;
 
+#[derive(Parser)]
+struct Args {
+    #[arg(long)]
+    headless: bool,
+}
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
-    let headless = args.contains(&"--headless".to_string());
+    let args = Args::parse();
     srand(macroquad::miniquad::date::now() as u64);
 
-    if headless {
-        println!("Running in headless mode");
+    if args.headless {
+        Tui::start();
     } else {
         macroquad::Window::from_config(Gui::window_conf(), async {
             let game = Game::new();

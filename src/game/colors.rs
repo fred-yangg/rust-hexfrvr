@@ -9,6 +9,6 @@ impl Colors {
     pub const PLACED_CLEARED_COLOUR: Color = Color::from_hex(0x556655);
     pub const PLACED_COLOUR: Color = Color::from_hex(0xaaffaa);
     pub const FULL_COLOUR: Color = Color::from_hex(0xffffff);
-    pub const TEXT_COLOUR: Color = Color::from_hex(0x7e7e9e);
+    pub const TEXT_COLOUR: Color = Color::from_hex(0xffffff);
     pub const ERROR_COLOUR: Color = Color::from_hex(0xff0000);
 }
