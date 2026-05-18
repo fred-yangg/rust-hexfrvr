@@ -40,7 +40,7 @@ impl Tui {
 
     fn run(strategy_num: &str) {
         let Ok(strategy_num) = strategy_num.parse::<usize>() else {
-            return println!("{} is not a valid number.", strategy_num)
+            return println!("{strategy_num} is not a valid number.")
         };
 
         if strategy_num >= STRATEGIES.len() {
@@ -51,17 +51,14 @@ impl Tui {
         let mut game = Game::new();
         let mut last = Instant::now();
         loop {
-            match game.play_strategy(&strategy) {
-                Ok(_) => {
-                    if last.elapsed() >= Duration::from_millis(500) {
-                        println!("Current score: {}", game.move_count());
-                        last = Instant::now();
-                    }
-                },
-                Err(_) => {
-                    println!("Game over! Final score: {}", game.move_count());
-                    break;
+            if game.play_strategy(&strategy).is_ok() {
+                if last.elapsed() >= Duration::from_millis(500) {
+                    println!("Current score: {}", game.move_count());
+                    last = Instant::now();
                 }
+            } else {
+                println!("Game over! Final score: {}", game.move_count());
+                break;
             }
         }
     }
@@ -73,21 +70,21 @@ impl Tui {
             .enumerate()
             .for_each(|(i, strategy)|
                 println!("{}: {}", i, strategy.name)
-            )
+            );
     }
 
     fn help() {
         println!("Available commands:");
         COMMANDS
             .iter()
-            .for_each(|cmd| println!("{cmd:}"))
+            .for_each(|cmd| println!("{cmd:}"));
     }
 
     fn no_input() {
-        println!("Please enter a command.")
+        println!("Please enter a command.");
     }
 
     fn unrecognized_command(command: &str) {
-        println!("Command \"{command:}\" not recognized.")
+        println!("Command \"{command:}\" not recognized.");
     }
 }

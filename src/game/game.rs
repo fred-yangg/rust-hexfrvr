@@ -1,9 +1,10 @@
 use macroquad::rand::ChooseRandom;
-use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG};
+use crate::game::{Placement, Strategy, in_bounds_moves_by_piece, line_clear_checks_by_move, PIECE_BAG, Position, placement_by_piece_and_position};
 
 #[derive(Debug)]
 pub enum GameError {
-    OutOfMoves
+    OutOfMoves(Option<Placement>),
+    InvalidMove,
 }
 
 #[derive(Clone)]
@@ -24,8 +25,27 @@ impl Game {
 
     pub fn play_strategy(&mut self, strategy: &Strategy) -> Result<Placement, GameError> {
         let (piece_id, placement) = (strategy.next_move)(self)?;
-        self.play_move(piece_id, placement);
+        self.play_move(piece_id, placement, None);
         Ok(placement)
+    }
+
+    pub fn attempt_move(&mut self, piece_index: usize, position: Position) -> Result<Placement, GameError> {
+        let piece_id = self.hand[piece_index];
+        let Some(placement) = placement_by_piece_and_position().get(&(piece_id, position)) else {
+            return Err(GameError::InvalidMove);
+        };
+
+        if !self.check_move_playable(*placement) {
+            return Err(GameError::InvalidMove);
+        }
+
+        self.play_move(piece_id, *placement, Some(piece_index));
+
+        if self.all_playable_moves().is_empty() {
+            Err(GameError::OutOfMoves(Some(*placement)))
+        } else {
+            Ok(*placement)
+        }
     }
 
     pub fn all_playable_moves(&self) -> Vec<(usize,Placement)> {
@@ -51,12 +71,15 @@ impl Game {
         (self.board & placement) == 0
     }
 
-    fn play_move(&mut self, piece_id: usize, placement: Placement) {
+    fn play_move(&mut self, piece_id: usize, placement: Placement, index_hint: Option<usize>) {
         self.board |= placement;
         self.move_count += 1;
         self.perform_line_clears(placement);
 
-        if let Some(played_piece_id) = self.hand.iter_mut().find(|x| **x == piece_id) {
+
+        if let Some(index_hint) = index_hint && self.hand[index_hint] == piece_id {
+            self.hand[index_hint] = *PIECE_BAG.choose().unwrap();
+        } else if let Some(played_piece_id) = self.hand.iter_mut().find(|x| **x == piece_id) {
             *played_piece_id = *PIECE_BAG.choose().unwrap();
         }
     }

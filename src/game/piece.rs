@@ -109,6 +109,38 @@ pub fn in_bounds_moves_by_piece() -> &'static HashMap<usize, Vec<Placement>> {
     })
 }
 
+static PLACEMENT_BY_PIECE_AND_POSITION: OnceLock<HashMap<(usize, Position), Placement>> = OnceLock::new();
+pub fn placement_by_piece_and_position() -> &'static HashMap<(usize, Position), Placement> {
+    PLACEMENT_BY_PIECE_AND_POSITION.get_or_init(|| {
+        let mut move_map = HashMap::new();
+
+        for piece_id in 0_usize..25  {
+            let piece = PIECE_TYPES[piece_id];
+            for position in &POSITIONS {
+                let mut game_move = 0;
+                let mut success = true;
+
+                for hex in piece {
+                    let placement = (position.0 + hex.0, position.1 + hex.1);
+
+                    if position_bitmap().contains_key(&placement) {
+                        game_move |= 1 << position_bitmap()[&placement];
+                    } else {
+                        success = false;
+                        break;
+                    }
+                }
+
+                if success {
+                    move_map.insert((piece_id, *position), game_move);
+                }
+            }
+        }
+
+        move_map
+    })
+}
+
 fn set_bits(n: u64) -> Vec<usize> {
     let mut result = vec![];
     let mut n = n;

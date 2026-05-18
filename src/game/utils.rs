@@ -1,4 +1,4 @@
-use macroquad::math::{f32, u16};
+use macroquad::math::{f32, u16, Vec2};
 use macroquad::color::Color;
 use macroquad::prelude::{draw_text, measure_text};
 
@@ -17,4 +17,8 @@ pub fn bit_iter(bits: u64) -> impl Iterator<Item=bool> {
         .map(move |i| {
             (bits >> i) & 1 == 1
         })
+}
+
+pub fn within_distance(a: Vec2, b: Vec2, distance: f32) -> bool {
+    a.distance_squared(b) <= distance * distance
 }

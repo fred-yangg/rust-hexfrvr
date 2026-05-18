@@ -3,7 +3,7 @@ use macroquad::rand::ChooseRandom;
 use crate::game::{position_bitmap, Game, GameError, Placement, Strategy, POSITIONS};
 
 static CHECKS: OnceLock<Vec<u64>> = OnceLock::new();
-pub fn checks() -> &'static Vec<u64> {
+fn checks() -> &'static Vec<u64> {
     CHECKS.get_or_init(|| {
         let mut all_checks = vec![];
         let to_check = [(1, 0), (0, 1), (1, 1)];
@@ -34,8 +34,6 @@ fn score(board: u64) -> u32 {
 }
 
 fn next_move(game: &Game, max_depth: u32) -> Result<(usize, Placement), GameError> {
-    let mut ranked_moves = vec![];
-
     fn visit(ranked_moves: &mut Vec<(u32, (usize, Placement))>, max_depth: u32, game: &Game, first_move: Option<(usize, Placement)>, depth: u32, score_acc: u32) {
         if depth == max_depth {
             if let Some(first_move) = first_move {
@@ -53,11 +51,11 @@ fn next_move(game: &Game, max_depth: u32) -> Result<(usize, Placement), GameErro
         }
     }
 
+    let mut ranked_moves = vec![];
     visit(&mut ranked_moves, max_depth, game, None, 0, 0);
 
     let mut max = 0;
     let mut top_moves = vec![];
-
     for (score, movement) in ranked_moves {
         match score.cmp(&max) {
             std::cmp::Ordering::Greater => { max = score; top_moves = vec![movement]; }
@@ -68,7 +66,7 @@ fn next_move(game: &Game, max_depth: u32) -> Result<(usize, Placement), GameErro
 
     match top_moves.choose() {
         Some(&next_move) => Ok(next_move),
-        None => Err(GameError::OutOfMoves),
+        None => Err(GameError::OutOfMoves(None)),
     }
 }
 

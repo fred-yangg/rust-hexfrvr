@@ -1,8 +1,8 @@
 use itertools::izip;
 use macroquad::input::{is_key_down, is_key_pressed, KeyCode};
 use macroquad::prelude::*;
-use crate::game::{Game, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered};
-use crate::strategies::{checks, STRATEGIES};
+use crate::game::{Game, Colors, Dimensions, draw_text_right, PIECE_TYPES, bit_iter, Placement, draw_text_centered, within_distance, Piece, POSITIONS, Position, GameError};
+use crate::strategies::{STRATEGIES};
 
 #[derive(Copy, Clone)]
 enum HexState {
@@ -20,6 +20,7 @@ pub struct Gui {
     playing_continuously: bool,
     game_over: bool,
     hex_states: Vec<HexState>,
+    dragged_piece_index: Option<usize>,
 }
 impl Gui {
     pub fn window_conf() -> Conf {
@@ -41,6 +42,7 @@ impl Gui {
             game_over: false,
             playing_continuously: false,
             hex_states: vec![HexState::Empty; 61],
+            dragged_piece_index: None,
         }
     }
 
@@ -58,8 +60,8 @@ impl Gui {
             self.draw_board();
             self.draw_hand();
 
-
-            if !self.handle_input() { return; }
+            self.handle_pointer();
+            if !self.handle_keyboard() { return; }
             if self.playing_continuously {
                 self.play_selected_strategy();
             }
@@ -81,7 +83,7 @@ impl Gui {
             draw_text(line, 10., 20. + 20. * i as f32, 20., Colors::TEXT_COLOUR);
         });
 
-        let mut right_text_lines = [
+        let right_text_lines = [
             format!("Selected strategy: {}", STRATEGIES[self.selected_strategy].name),
             format!("Moves played: {}", self.game.move_count()),
             format!("Auto-play: {}", if self.playing_continuously { "ON" } else { "OFF" }),
@@ -110,19 +112,19 @@ impl Gui {
     }
 
     fn draw_hand(&self) {
-        for (piece_id, (piece_cx, piece_cy)) in self.game.hand().iter().zip(self.dimensions.hand_piece_centers.iter()) {
-            self.draw_piece(*piece_cx, *piece_cy, *piece_id);
+        for (i, (piece_id, (piece_cx, piece_cy))) in self.game.hand().iter().zip(self.dimensions.hand_piece_centers.iter()).enumerate() {
+            if let Some(dragged_piece_index) = self.dragged_piece_index && dragged_piece_index == i {
+                let mouse_position = mouse_position();
+                self.draw_piece(mouse_position.0, mouse_position.1, *piece_id);
+            } else {
+                self.draw_piece(*piece_cx, *piece_cy, *piece_id);
+            }
         }
     }
 
     fn draw_piece(&self, x: f32, y: f32, piece_id: usize) {
         let piece = PIECE_TYPES[piece_id];
-        let (mut centroid_x, mut centroid_y) = (0., 0.);
-        for hex in piece {
-            let (hex_x, hex_y) = self.dimensions.h2c(hex.0, hex.1);
-            centroid_x += hex_x / 4.;
-            centroid_y += hex_y / 4.;
-        }
+        let (centroid_x, centroid_y) = self.piece_centroid(piece);
 
         for hex in piece {
             let (hex_x, hex_y) = self.dimensions.h2c(hex.0, hex.1);
@@ -136,8 +138,17 @@ impl Gui {
         draw_poly(x, y, 6, self.dimensions.major_radius * 0.94, 30., color);
     }
 
+    fn piece_centroid(&self, piece: Piece) -> (f32, f32) {
+        let (mut centroid_x, mut centroid_y) = (0., 0.);
+        for hex in piece {
+            let (hex_x, hex_y) = self.dimensions.h2c(hex.0, hex.1);
+            centroid_x += hex_x / 4.;
+            centroid_y += hex_y / 4.;
+        }
+        (centroid_x, centroid_y)
+    }
 
-    fn handle_input(&mut self) -> bool {
+    fn handle_keyboard(&mut self) -> bool {
         if is_key_down(KeyCode::LeftSuper) && is_key_pressed(KeyCode::W) {
             return false;
         }
@@ -164,6 +175,67 @@ impl Gui {
         }
 
         true
+    }
+
+    fn handle_pointer(&mut self) {
+        if is_mouse_button_pressed(MouseButton::Left) {
+            let mouse_pos = mouse_position();
+            match self.hittest_hand_piece(Vec2::new(mouse_pos.0, mouse_pos.1)) {
+                None => (),
+                Some(piece_index) => {
+                    self.dragged_piece_index = Some(piece_index);
+                    self.playing_continuously = false;
+                }
+            }
+        }
+
+        if is_mouse_button_released(MouseButton::Left) && let Some(dragged_piece_index) = self.dragged_piece_index {
+            let piece_corner = self.dragged_piece_corner(dragged_piece_index);
+            match self.hittest_board_hex(piece_corner) {
+                None => (),
+                Some(position) => self.attempt_pointer_move(dragged_piece_index, position)
+            }
+            self.dragged_piece_index = None;
+        }
+    }
+
+    fn hittest_hand_piece(&self, target: Vec2) -> Option<usize> {
+        for (i, (piece_cx, piece_cy)) in self.dimensions.hand_piece_centers.iter().enumerate() {
+            if within_distance(target, Vec2::new(*piece_cx, *piece_cy), self.dimensions.major_radius * 4.) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    fn hittest_board_hex(&self, target: Vec2) -> Option<Position> {
+        for (i, (hex_cx, hex_cy)) in self.dimensions.board_hex_centers.into_iter().enumerate() {
+            if within_distance(target, Vec2::new(hex_cx, hex_cy), self.dimensions.minor_radius) {
+                let position = POSITIONS[i];
+                return Some(position);
+            }
+        }
+        None
+    }
+
+    fn attempt_pointer_move(&mut self, dragged_piece_index: usize, position: Position) {
+        let old_board = self.game.board();
+        match self.game.attempt_move(dragged_piece_index, position) {
+            Ok(placement) => self.update_hex_states(old_board, placement),
+            Err(GameError::InvalidMove | GameError::OutOfMoves(None)) => (),
+            Err(GameError::OutOfMoves(Some(placement))) => {
+                self.update_hex_states(old_board, placement);
+                self.game_over = true;
+            },
+        }
+    }
+
+    fn dragged_piece_corner(&mut self, dragged_piece_index: usize) -> Vec2 {
+        let mouse_pos = mouse_position();
+        let piece_id = self.game.hand()[dragged_piece_index];
+        let piece = PIECE_TYPES[piece_id];
+        let piece_centroid = self.piece_centroid(piece);
+        Vec2::new(mouse_pos.0, mouse_pos.1) - Vec2::new(piece_centroid.0, piece_centroid.1)
     }
 
     fn play_selected_strategy(&mut self) {
