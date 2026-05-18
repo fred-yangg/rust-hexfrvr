@@ -21,19 +21,18 @@ impl Tui {
             print!("> ");
             std::io::stdout().flush().unwrap();
 
-            match std::io::stdin().read_line(&mut input).unwrap() {
-                0 => break,  // EOF
-                _ => {
-                    let input = input.trim();
-                    match input.split_whitespace().collect::<Vec<_>>().as_slice() {
-                        ["run", strategy_num] => Self::run(strategy_num),
-                        ["list"] => Self::list(),
-                        ["help"] => Self::help(),
-                        ["quit"] => break,
-                        [] => Self::no_input(),
-                        _ => Self::unrecognized_command(input),
-                    }
-                }
+            if std::io::stdin().read_line(&mut input).unwrap() == 0 {
+                break;
+            }
+
+            let input = input.trim();
+            match input.split_whitespace().collect::<Vec<_>>().as_slice() {
+                ["run", strategy_num] => Self::run(strategy_num),
+                ["list"] => Self::list(),
+                ["help"] => Self::help(),
+                ["quit"] => break,
+                [] => Self::no_input(),
+                _ => Self::unrecognized_command(input),
             }
         }
     }
@@ -75,9 +74,9 @@ impl Tui {
 
     fn help() {
         println!("Available commands:");
-        COMMANDS
-            .iter()
-            .for_each(|cmd| println!("{cmd:}"));
+        for cmd in COMMANDS.iter() {
+            println!("{cmd:}");
+        }
     }
 
     fn no_input() {

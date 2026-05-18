@@ -82,8 +82,7 @@ pub fn in_bounds_moves_by_piece() -> &'static HashMap<usize, Vec<Placement>> {
     IN_BOUNDS_MOVES_BY_PIECE.get_or_init(|| {
         let mut move_map = HashMap::new();
 
-        for piece_id in 0_usize..25  {
-            let piece = PIECE_TYPES[piece_id];
+        for (piece_id, piece) in PIECE_TYPES.iter().enumerate()  {
             for position in &POSITIONS {
                 let mut game_move = 0;
                 let mut success = true;
@@ -114,8 +113,7 @@ pub fn placement_by_piece_and_position() -> &'static HashMap<(usize, Position), 
     PLACEMENT_BY_PIECE_AND_POSITION.get_or_init(|| {
         let mut move_map = HashMap::new();
 
-        for piece_id in 0_usize..25  {
-            let piece = PIECE_TYPES[piece_id];
+        for (piece_id, piece) in PIECE_TYPES.iter().enumerate()  {
             for position in &POSITIONS {
                 let mut game_move = 0;
                 let mut success = true;
