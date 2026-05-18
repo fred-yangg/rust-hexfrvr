@@ -71,7 +71,8 @@ impl Gui {
     }
 
     fn draw_text(&self) {
-        const LEFT_TEXT_LINES: [&str; 5] = [
+        const LEFT_TEXT_LINES: [&str; 6] = [
+            "[Drag & Drop] Place piece",
             "[Space] Toggle auto-play",
             "[Tab] Play strategy",
             "[Z] Cycle strategy down",

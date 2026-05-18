@@ -74,7 +74,7 @@ impl Tui {
 
     fn help() {
         println!("Available commands:");
-        for cmd in COMMANDS.iter() {
+        for cmd in &COMMANDS {
             println!("{cmd:}");
         }
     }
