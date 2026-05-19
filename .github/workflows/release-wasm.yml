@@ -32,7 +32,7 @@ jobs:
 
       - name: Optimize WASM with wasm-opt
         run: |
-          wasm-opt -O4 --strip-debug --strip-producers \
+          wasm-opt --all-features -O4 --strip-debug --strip-producers \
             -o target/wasm32-unknown-unknown/release/optimized.wasm \
             target/wasm32-unknown-unknown/release/*.wasm
 
