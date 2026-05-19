@@ -1,0 +1,50 @@
+name: Release WASM Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v1.2.3)'
+        required: true
+        type: string
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust + WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Release (Speed Optimized)
+        run: cargo build --release --target wasm32-unknown-unknown
+
+      - name: Install Binaryen (wasm-opt)
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+
+      - name: Optimize WASM with wasm-opt
+        run: |
+          wasm-opt -O4 --strip-debug --strip-producers \
+            -o target/wasm32-unknown-unknown/release/optimized.wasm \
+            target/wasm32-unknown-unknown/release/*.wasm
+
+      - name: Show final size
+        run: ls -lh target/wasm32-unknown-unknown/release/optimized.wasm
+
+      - name: Create Release and Upload Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: ${{ inputs.version }}
+          draft: false
+          prerelease: false
+          files: target/wasm32-unknown-unknown/release/optimized.wasm
+          token: ${{ secrets.GITHUB_TOKEN }}
