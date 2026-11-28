@@ -1,0 +1,12 @@
+{
+  "name": "hexfrvr-browser-player",
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "play": "node browser/play.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
