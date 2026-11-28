@@ -1,9 +1,10 @@
-// Paste this entire file into the hex.frvr.com game frame in DevTools.
+// Open Hex FRVR, choose hex.frvr.com in the DevTools Console frame selector,
+// and paste this file. hexBot.stop() stops play. Paste again to resume.
+// hexBot.clearSpeed sets the multi-line animation speed (50 by default, 1 for normal).
 (() => {
   "use strict";
 
-  // Playwright serializes this function into the live game iframe.
-  function readOrPlay(move) {
+  function readState() {
     const { boardTiles, locs: hand } = window;
     if (!Array.isArray(boardTiles) || boardTiles.length !== 9 || hand?.length !== 3) {
       throw new Error('Hex has not exposed the expected board and three-piece hand.');
@@ -40,20 +41,54 @@
       if (board === 'ce02010080867b' && shapes.join(' ') === '231 431 8421') tutorial = [1, 46];
       if (board === '80242010080867b' && shapes[0] === '231' && shapes[1] === '8421') tutorial = [0, 2];
     }
-    const state = { board, shapes, tutorial };
-    if (!move) return state;
-    if (board !== move.board || shapes.join(' ') !== move.shapes.join(' ')) return { changed: true };
+    return { board, shapes, tutorial };
+  }
+
+  // A combo schedules one score callback per cleared line, staggered by
+  // 300 ms, plus a final bonus for 3+ lines. The last callback unlocks input.
+  // Keep the callbacks and their order. Only compress a matching sequence
+  // registered synchronously by this drop; other game timers run normally.
+  function releasePiece(pointer, lines) {
+    const release = () => window.stage.emit('up', pointer);
+    const speed = control.clearSpeed;
+    const engine = window.XS;
+    if (lines < 2 || !Number.isFinite(speed) || speed <= 1 || typeof engine?.setTimeout !== 'function') {
+      return release();
+    }
+    const schedule = engine.setTimeout;
+    let lineCallback, scheduled = 0;
+    engine.setTimeout = function (callback, ms, ...args) {
+      if (ms === 0 && typeof callback === 'function') {
+        lineCallback = Function.prototype.toString.call(callback);
+        scheduled = 1;
+      } else if (scheduled > 0 && scheduled < lines && ms === 300 * scheduled &&
+                 typeof callback === 'function' && Function.prototype.toString.call(callback) === lineCallback) {
+        scheduled++;
+        ms /= speed;
+      } else {
+        // The combo bonus is queued immediately after the last line.
+        if (lines >= 3 && scheduled === lines && ms === 300 * (lines + 1)) ms /= speed;
+        scheduled = 0;
+      }
+      return schedule.call(this, callback, ms, ...args);
+    };
+    try { return release(); }
+    finally { engine.setTimeout = schedule; }
+  }
+
+  function drop(move, guided) {
+    const { boardTiles, locs: hand } = window;
     if (window.Modal?.isShowing || (window.Sidebar?.status && window.Sidebar.status !== 'hidden')) {
-      return { blocked: 'game dialog or menu' };
+      return 'game dialog or menu';
     }
     const canvas = document.querySelector('#gameCanvas');
     const rect = canvas.getBoundingClientRect();
     if (document.hidden || window.XS?.isFrozen?.() ||
         document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== canvas) {
-      return { blocked: 'game paused or covered' };
+      return 'game paused or covered';
     }
     const piece = hand[move.slot];
-    const tile = cells[move.anchor];
+    const tile = boardTiles.flat()[move.anchor];
     const tray = piece.container.parent;
     const pitchX = boardTiles[0][1].x - boardTiles[0][0].x;
     // At full drag scale, the first piece tile is one pitch from its origin,
@@ -68,9 +103,9 @@
     // animation. Starting free play earlier can leave the other pieces dim.
     const steps = window.SaveData?.store?.ftueSteps?.split(',');
     const revealingTray = !window.SaveData?.store?.completedTutorial && steps?.[4] === '1' && steps[6] !== '1';
-    if (!piece.container.worldVisible || (tutorial.length && piece.container.alpha < 0.9) ||
-        (revealingTray && !tutorial.length && hand.some(p => p.container.alpha < 0.9))) {
-      return { blocked: 'tray animation' };
+    if (!piece.container.worldVisible || (guided && piece.container.alpha < 0.9) ||
+        (revealingTray && !guided && hand.some(p => p.container.alpha < 0.9))) {
+      return 'tray animation';
     }
     // Address the selected tray object directly. Hit-testing a sliding hand
     // between animation frames can pick the adjacent piece or a power-up.
@@ -79,10 +114,9 @@
       return { isMouseEvent: true, event: { global, getLocalPosition: node => node.toLocal(global) } };
     }
     piece.container.emit('down', pointer(piece.wiggleContainer.toGlobal({ x: 0, y: 0 })));
-    const drop = pointer(dest);
-    try { window.stage.emit('move', drop); }
-    finally { window.stage.emit('up', drop); }
-    return { sent: true };
+    const end = pointer(dest);
+    try { window.stage.emit('move', end); }
+    finally { releasePiece(end, guided ? 0 : move.clearCount); }
   }
 
   function createSolver() {
@@ -216,16 +250,12 @@
       if (!bestPiece) return null;
       const [lo, hi] = forecast(boardLo, boardHi, bestPiece);
       const expected = ((BigInt(hi) << 32n) | BigInt(lo >>> 0)).toString(16);
-      return { slot: bestSlot, anchor: bestPiece.anchor, expected, depth: bestDepth };
+      const placedLo = boardLo | bestPiece.lo, placedHi = boardHi | bestPiece.hi;
+      const clearCount = bestPiece.checks.filter(([l, h]) => (placedLo & l) === l && (placedHi & h) === h).length;
+      return { slot: bestSlot, anchor: bestPiece.anchor, expected, clearCount };
     };
   }
 
-  // The command-line player imports the same adapter via Node. A console
-  // paste runs the browser branch and requires no module loader.
-  if (typeof window === 'undefined' && typeof module !== 'undefined') {
-    module.exports = { readOrPlay, createSolver };
-    return;
-  }
   if (location.hostname !== 'hex.frvr.com') {
     console.info('Choose hex.frvr.com in the DevTools frame selector, then paste the script there. The board lives inside that frame.');
     return;
@@ -237,6 +267,7 @@
 
   let running = true, moves = 0;
   const control = {
+    clearSpeed: 50,
     get running() { return running; },
     get moves() { return moves; },
     stop() { running = false; },
@@ -254,17 +285,17 @@
     }
     const chooseMove = createSolver();
     const started = performance.now();
+    let lastYield = started;
     while (active()) {
-      const state = readOrPlay();
+      const state = readState();
       const move = chooseMove(state);
       if (!move) { console.info('Hex player finished. No legal moves remain.'); return; }
       const attemptedAt = performance.now();
       let announced = false;
       while (active()) {
-        const result = readOrPlay({ ...state, ...move });
-        if (result.changed) break;
-        if (result.sent) {
-          const observed = readOrPlay();
+        const blocked = drop(move, state.tutorial.length > 0);
+        if (!blocked) {
+          const observed = readState();
           if (observed.board === move.expected) {
             moves++;
             if (moves % 25 === 0) {
@@ -278,16 +309,22 @@
           }
         }
         const elapsed = performance.now() - attemptedAt;
-        const reason = result.blocked || 'Game did not accept the move';
+        const reason = blocked || 'Waiting for the game to unlock the tray';
         if (elapsed > 90000) throw new Error(reason);
         if (elapsed > 2000 && !announced) {
-          console.info(`Hex player waiting (${reason}). Keep the board visible and dismiss any game dialog.`);
+          console.info(`Hex player waiting (${reason}).`);
           announced = true;
         }
-        await wait(announced ? 100 : 25);
+        await wait(blocked ? 40 : 8);
+        const current = readState();
+        if (current.board !== state.board || current.shapes.join() !== state.shapes.join()) break;
       }
-      // Let the game process timers and let DevTools process stop().
-      await wait(0);
+      // Yield regularly for rendering, input and stop(), including during a
+      // streak of legal drops that can all complete in the same browser task.
+      if (performance.now() - lastYield >= 8) {
+        await wait(0);
+        lastYield = performance.now();
+      }
     }
   }
   console.info('Hex player started. Use hexBot.stop() to stop it and hexBot.moves to see verified placements.');

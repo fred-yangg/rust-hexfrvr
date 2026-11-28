@@ -15,11 +15,6 @@ pub struct Game {
 }
 
 impl Game {
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn from_observation(board: u64, hand: [usize; 3]) -> Self {
-        Self { board, hand: hand.to_vec(), move_count: 0 }
-    }
-
     pub fn new() -> Self {
         Self {
             board: 0b000_00000_000000_0000000_00000000_000000000_00000000_0000000_000000_00000,
